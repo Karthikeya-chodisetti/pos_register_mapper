@@ -1,6 +1,6 @@
 <template>
   <v-container>
-    <v-sheet elevation="4">
+    <v-sheet>
       <v-tabs color="primary" hide-slider v-model="tab">
         <v-tab value="general">General</v-tab>
         <v-tab value="pos">POS registers</v-tab>

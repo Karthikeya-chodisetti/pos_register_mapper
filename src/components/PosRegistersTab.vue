@@ -1,5 +1,5 @@
 <template>
-    <v-sheet class="pa-4">
+    <v-sheet class="pa-4 d-flex flex-column">
     <v-row align="center" class="mb-4">
       <v-col cols="auto">
         <div class="text-body-1 font-weight-bold"> {{ selectedOption }} registers </div>
@@ -31,18 +31,20 @@
     </div>
     
     </v-row>
-
+    <div class="d-flex flex-column flex-grow-1">
+    <v-form ref="form" >
     <v-data-table
       :headers="headers"
       :items="searchRows"
       item-key="id"
-      class="elevation-1"
+      class="table elevation-0"
       disable-sort
       striped="odd"
       hover
       :items-per-page="store.rows.length"
       hide-default-footer
-      height="430"
+      :height="tableHeight"
+      
     >
 
     <template v-slot:[`item.store_id`]="{ item }">
@@ -69,17 +71,20 @@
   </template>
 
   <template v-slot:[`item.camera_id`]="{ item }">
-
+    <div class="camera">
     <v-select
       v-model="item.camera_id"
       :items="getCameras(item.site_id)"
       item-title="name"
       item-value="id"
       density="compact"
-      hide-details
-      style="width:220px"
       placeholder="Select Camera"
+      width="240px"
+      hide-details="auto"
+      :rules="requiredRule"
     />
+
+    </div>
   </template>
 
   <template v-slot:[`item.actions`]="{ item }">
@@ -91,9 +96,32 @@
     @click="deleteRow(item)"
   />
 
-</template>
+    </template>
 
-</v-data-table>
+
+    <template #no-data>
+        <div class="d-flex flex-column " :style="{height:tableHeigth + 'px'}" >
+            <div class="text-h5 my-2">No register</div>
+            <div class="text-body-2 my-2">After adding registers,they will be shown here </div>
+        </div>
+    </template>
+    
+
+    </v-data-table>
+</v-form>
+</div>
+
+
+<div class="submitt">
+  <v-btn
+    variant="outlined"
+    @click="submitData"
+    :disabled="!store.rows.length"
+  >
+    submit
+  </v-btn>
+</div>
+
 
 
 
@@ -156,10 +184,10 @@
       </v-btn>
 
       <v-btn
-        color="primary"
-        variant="tonal"
+        variant="outlined"
         @click="addRegister"
         class="my-4"
+        :disabled="!canAddRegisters"
       >
         Add Registers
       </v-btn>
@@ -168,6 +196,31 @@
 </div>
 </v-navigation-drawer>
 
+<v-snackbar
+  v-model="success"
+  location="bottom"
+  timeout="2000"
+  
+> 
+  <template>
+    <v-btn
+        icon="mdi-check"
+        variant="text"
+    >
+    </v-btn>
+  </template>
+
+  Success
+
+  <template #actions>
+    <v-btn
+      icon="mdi-close"
+      variant="text"
+      @click="success = false"
+    />
+  </template>
+</v-snackbar>
+
 
 </v-sheet>
 </template> 
@@ -175,7 +228,7 @@
 
 
 <script setup>
-import { ref,onMounted, computed,watch } from 'vue'
+import { ref, computed,watch } from 'vue'
 import { useStore } from '../stores/infoStore'
 
 defineProps({
@@ -191,9 +244,11 @@ const selectedTree=ref([])
 
 const open=ref([])
 
-onMounted(() => {
-    store.generateRows()
-})
+const form=ref(null)
+
+// onMounted(() => {
+//     store.generateRows()
+// })
 
 const storeName = (id) =>
   store.stores.find(s => s.id === id).name || ''
@@ -236,6 +291,9 @@ const headers = [
   { title:'', key:'actions', width:'20px',align:'end' },
 ]
 
+const tableHeight=computed(() => {
+  return store.rows.length ? 420 : 140
+})
 
 const data=computed(() => {
   return store.stores.map(s => ({
@@ -276,7 +334,7 @@ const filteredTree=computed(() => {
             return{ ...node, children:regis }
         }
         return null
-    }).filter(Boolean)
+    }).filter(item => !!item)
     
     open.value=expanded
     return result
@@ -330,4 +388,55 @@ watch(showAdd, (val) =>{
   }
 })
 
+
+const canAddRegisters=computed(() =>{
+  return selectedTree.value.length >0
+})
+
+const success=ref(false)
+
+const submitData= async() =>{
+
+  const {valid }=await form.value.validate()
+  if(!valid) return
+  
+  const submittedIds=store.rows.map(r => r.register_id)
+
+  store.registers=store.registers.filter(r => !submittedIds.includes(r.id))
+
+  store.stores=store.stores.filter(s =>
+    store.registers.some(r => r.store_id===s.id)
+  )
+
+  store.rows = []
+  success.value=true
+}
+
+const requiredRule =[ v => !!v || 'Field is required' ]
+
+
 </script>
+
+
+
+<style scoped>
+
+.camera{
+  display:flex;
+  flex-direction:column;       
+  padding:14px 0;
+}
+
+.submitt{
+  position:fixed;
+  bottom:0;
+  left:0;
+  width:100%;
+  display:flex;
+  justify-content:center;
+  padding:10px;
+  z-index:5;
+}
+
+
+</style>
